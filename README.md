@@ -1,113 +1,143 @@
 # Kinesis Advantage 360 Pro ZMK Config
 
-## Modifying the keymap
+## Custom JIS layout
 
-[The ZMK documentation](https://zmk.dev/docs) covers both basic and advanced functionality and has a table of OS compatibility for keycodes. Please note that the RGB Underglow, Backlight and Power Management sections are not relevant to the Advantage 360 Pro's custom ZMK fork. For more information see [this note](#note)
+Use **firmware-no-clique** for the layout in this repository. Both halves
+come from the same GitHub Actions artifact. The four layers in
+[adv360.keymap](config/adv360.keymap) retain the bindings from
+[5d43f47](https://github.com/saralilyb/Adv360-Pro-ZMK/commit/5d43f47).
+The JSON files are editor data. The firmware builds from the keymap.
 
-There is a web based GUI available for editing the keymap. It is available at https://kinesiscorporation.github.io/Adv360-Pro-GUI. This repository is also compatible with certain other web based ZMK keymap editors however they may have keycodes or behaviours that are not implemented on the 360 Pro and could cause unusual behaviour or build failures. Furthermore changes made on other keymap editors may not be compatible if one goes back to using the Kinesis GUI.
+The board definitions come from [Kinesis V3.0 at 97f5d73](https://github.com/KinesisCorporation/Adv360-Pro-ZMK/tree/97f5d7394d36f60754a483bf5551e16d996fe406).
+[west.yml](config/west.yml) pins its
+[adv360-z3.5-2 engine](https://github.com/ReFil/zmk/commit/d93499bb877f2711989e6cbbe1feed9e9a792ca3).
+Recheck that revision when syncing with Kinesis. The branch can advance
+without a change to the configuration repo.
 
-Certain ZMK features (e.g. combos) require knowing the exact key positions in the matrix. They can be found in both image and text format [here](assets/key-positions.md)
+**firmware-clique** enables live editing over USB. In this build only,
+Mod + 半/全 (top left) unlocks the editor. This uses the previously empty position
+proposed in [#2](https://github.com/saralilyb/Adv360-Pro-ZMK/pull/2).
+Edits saved on the keyboard can override bindings compiled into later
+Clique builds. Keep a copy of any edits you want to preserve.
 
-## Building the Firmware with GitHub Actions
+## Editing the layout
 
-### Setup
+Edit [adv360.keymap](config/adv360.keymap) or use the
+[ZMK keymap editor](https://nickcoutsos.github.io/keymap-editor/).
+Inspect the diff before building, especially the conditional Mod + 半/全
+binding. [Key positions](assets/key-positions.md) follow the split
+keyboard's matrix order. The [ZMK documentation](https://zmk.dev/docs)
+covers keycodes. Kinesis customizes the LED and power behavior in its
+[firmware fork](#note).
 
-1. Fork this repo.
-2. Enable GitHub Actions on your fork.
+## Building both halves
 
-### Build firmware
+### GitHub Actions
 
-1. Push a commit to trigger the build.
-2. Download the artifact.
+In a fork with Actions enabled, push a commit. Open the successful
+**Build** run for that push and download **firmware-no-clique**.
+Unzip it before copying the files. For live editing, download
+**firmware-clique** instead. Keep both files from a single artifact.
 
-## Building the Firmware in a local container
+### Local container
 
-### Setup
+Use Make and a running Podman or Docker engine that supports the
+[ZMK ARM image](Dockerfile). Make prefers Podman when both are present.
+Run `make` for both halves or `make clique` to enable live editing.
+`make left` produces a single development image. Use a full pair for
+upgrades.
 
-#### Software
-
-* Either Podman or Docker is required, Podman is chosen if both are installed.
-* Make is also required
-
-#### Windows specific
-
-* If compiling on Windows use WSL2 and Docker [Docker Setup Guide](https://docs.docker.com/desktop/windows/wsl/).
-* Install make using `sudo apt-get install make` inside the WSL2 instance.
-* The repository can be cloned directly into the WSL2 instance or accessed through the C: mount point WSL provides by default (`/mnt/c/path-to-repo`).
-
-#### macOS specific
-
-On macOS [brew](https://brew.sh) can be used to install the required components.
-
-* docker
-* [colima](https://github.com/abiosoft/colima) can be used as the docker engine
-
-```shell
-brew install docker colima
-colima start
-```
-> Note: On Apple Silicon (ARM based) systems you need to make sure to start colima with the correct architecture for the container being used.
-> ```
-> colima start --arch x86_64
-> ```
-
-
-### Build firmware locally
-
-1. Execute `make` to build firmware for both halves or `make left` to only build firmware for the left hand side.
-2. Check the `firmware` directory for the latest firmware build. The first part of the filename is the timestamp when the firmware was built.
+Local and GitHub builds run the same [build script](bin/build.sh).
+Use files in `firmware/` with the same UTC timestamp, commit and variant.
+The final `-left.uf2` or `-right.uf2` identifies the module. A `dirty`
+suffix on the revision means the local build includes uncommitted changes.
 
 ### Cleanup
 
-The built docker container and compiled firmware files can be deleted with `make clean`. This might be necessary if you updated your fork from V2.0 to V3.0 and are encountering build failures.
-
-Creating the docker container takes some time. Therefore `make clean_firmware` can be used to only clean firmware without removing the docker container. Similarly `make clean_image` can be used to remove the docker container without removing compiled firmware files.
+`make clean_firmware` removes all UF2 files from `firmware/`. Keep any
+rollback pair elsewhere. `make clean_image` removes the local build image.
+`make clean` does both.
 
 ## Flashing firmware
 
-Follow the programming instruction on page 8 of the [Quick Start Guide](https://kinesis-ergo.com/wp-content/uploads/Advantage360-Professional-QSG-v8-25-22.pdf) to flash the firmware.
+Use a matched pair of custom UF2 files. The two drives have the same
+name. Open only one at a time and keep USB connected while blue lights
+flash. A normal update needs no settings reset.
 
-### Overview
+1. Connect the left half directly to the computer with a USB data cable.
+   Unplug the right half and switch its battery off (toward the port).
+2. With a straightened paperclip, quickly double-click the recessed
+   switch in the gap where **Delete, thumb Control and white Esc** meet.
+   White flashes followed by solid green mean the drive is ready.
+3. Copy only the left UF2 to the root of ADV360PRO. Wait for the blue
+   flashes to stop and the drive to disappear. A macOS ejection warning
+   at that point is normal.
+4. Switch the left battery on (away from the port) before moving the
+   cable to the right half. Tap left Fn every 20 seconds to keep it awake.
+5. Double-click the right switch between **Enter, かな and black Esc**.
+   Wait for green, copy only the right UF2 and let it finish as above.
+6. Hold Mod. Both layer LEDs should turn green. Turn the right battery
+   on before unplugging it. Connect left USB to test wired typing, then
+   test wireless with both batteries on and USB unplugged.
 
-1. Extract the firmwares from the archive downloaded from the GitHub build job (If using the cloud builder) or the firmware folder (If building locally).
-1. Connect the left side keyboard to USB.
-1. Press Mod+macro1 to put the left side into bootloader mode; it should attach to your computer as a USB drive.
-1. Copy `left.uf2` to the USB drive and it will disconnect.
-1. Power off both keyboards (by unplugging them and making sure the switches are off).
-1. Turn on the left side keyboard with the switch.
-1. Connect the right side keyboard to USB to power it on.
-1. Press Mod+macro3 to put the right side into bootloader mode to attach it as a USB drive.
-1. Copy `right.uf2` to the mounted drive.
-1. Unplug the right side keyboard and turn it back on.
-1. Enjoy!
+If the right LEDs flash red, power both halves down, right first,
+including USB. Wait five seconds. Power up left, wait five seconds, then
+power up right. Recheck before considering a reset, which erases Bluetooth
+pairings and on-device edits. See the [button photos and steps](https://kinesis-ergo.com/wp-content/uploads/Advantage360-Professional-Firmware-Update-Instructions-9.5.24-KB360-PRO.pdf#page=2)
+and [Kinesis troubleshooting](https://kinesis-ergo.com/support/kb360pro/#troubleshooting).
 
-> Note: There are also physical reset buttons on both keyboards which can be used to enter and exit the bootloader mode. Their location is described in section 2.7 on page 9 in the [User Manual](https://kinesis-ergo.com/wp-content/uploads/Advantage360-ZMK-KB360-PRO-Users-Manual-v3-10-23.pdf) and use is described in section 5.9 on page 14. 
+## Layout checks
 
-> Note: Some operating systems wont always treat the drive as ejected after the settings-reset file is flashed, this doesn't mean that the flashing process has failed.
+- Test 英数 and かな on the right thumb, both Esc keys, ¥ and ろ, then
+  PgUp/PgDn on the left and Home/End on the right.
+- Mod + PgUp and Mod + Home request the left and right bootloaders when
+  the halves are linked. Mod + 1 through 5 selects a Bluetooth profile.
+  **Mod + either Command key or 英数 clears the current pairing.**
+- Mod + V is unassigned here. Identify the build by the commit in its
+  file names. Leave the extended NKRO report enabled in the
+  [left config](config/boards/arm/adv360/adv360_left_defconfig) for
+  LANG1, LANG2, LANG3, INT_YEN and INT_RO.
 
-### Upgrading from V2 to V3
+### Verify the firmware generation on macOS
 
-If you encounter a git conflict when updating your repository to V3.0 please follow the instructions on how to resolve it [here](UPGRADE.md).
+With the left half reconnected by USB, check its device release number.
 
-Updating from V2.0 based firmwares to V3.0 based firmwares can be a rather complex process. There are reset files for every major firmware revision as well as documentation on the update process available [here](https://kinesis-ergo.com/support/kb360pro/#firmware-updates).
+```sh
+ioreg -p IOUSB -r -n 'Adv360 Pro' -l | grep bcdDevice
+```
 
-## Versioning
+Expect 773 (0x0305) for Zephyr 3.5. The previous Zephyr 3.2 build reports
+770 (0x0302). [Zephyr encodes the major and minor versions](https://github.com/zmkfirmware/zephyr/blob/dacab4875df72109b96cc8977547a0dc04875bcd/include/zephyr/usb/usb_ch9.h#L259-L263)
+in the [USB descriptor](https://github.com/zmkfirmware/zephyr/blob/dacab4875df72109b96cc8977547a0dc04875bcd/subsys/usb/device/usb_descriptor.c#L73-L76).
+This check cannot identify the exact commit, keymap or right-hand build.
 
-Starting on 11/15/2023 the Advantage 360 Pro will now automatically record the compilation date, branch and Git commit hash in a macro that can be accessed with Mod+V. This will type out the following string: YYYYMMDD-XXXX-YYYYYY, where XXXX is the first 4 characters of the Git branch and YYYYYY is the Git commit hash. In addition to this the builds compiled by GitHub actions are now timestamped and also record the commit hash in the filename. 
-
-## Bluetooth LE Privacy
-
-Since the update on 20/10/2023, BLE privacy is now disabled by default and due to an update in upstream ZMK cannot be enabled again as it will cause issues for the split halves connecting to each other. 
-
-Recent updates to MacOS have improved the behaviour for devices without BLE privacy and caused regressions with privacy enabled (e.g. being unable to enter the password on the filevault screen) so BLE privacy is not necessary any more.
-
-## N-Key Rollover
-
-By default this keyboard has NKRO enabled, however for compatibility reasons the higher ranges are not enabled. If you want to use F13-F24 or the INTL1-9 keys with NKRO enabled you can change `CONFIG_ZMK_HID_KEYBOARD_EXTENDED_REPORT=n` to `CONFIG_ZMK_HID_KEYBOARD_EXTENDED_REPORT=y` in [adv360_left_defconfig](/config/boards/arm/adv360/adv360_left_defconfig#L65)
+The halves still communicate by Bluetooth when the left uses USB.
+If the right half alone drops out in both modes, check the link between
+halves. If both work on USB and fail together wirelessly, check the
+active profile and the host connection first.
 
 ## Battery reporting
 
-By default reporting the battery level over BLE is disabled as this can cause some computers to spontaneously wake up repeatedly. If you'd like to enable this functionality change `CONFIG_BT_BAS=n` to  `CONFIG_BT_BAS=y` in [adv360_left_defconfig](/config/boards/arm/adv360/adv360_left_defconfig#L58). Please note that a known bug in windows prevents the battery level from updating by default, it is only updated when the board is paired. A workaround is to set `CONFIG_BT_GATT_ENFORCE_SUBSCRIPTION=n` in [adv360_left_defconfig](/config/boards/arm/adv360/adv360_left_defconfig). This may cause unexpected results on other OSes
+By default reporting the battery level over BLE is disabled as this can cause some computers to spontaneously wake up repeatedly. If you'd like to enable this functionality change `CONFIG_BT_BAS=n` to  `CONFIG_BT_BAS=y` in [adv360_left_defconfig](/config/boards/arm/adv360/adv360_left_defconfig#L58).
+
+## Modifier indicator color
+
+The color of the CAPS/NUM/SCROLL LOCK indicator LEDs may be configured by specifying a hexadecimal RGB color code. For example, `CONFIG_ZMK_RGB_UNDERGLOW_MOD_COLOR=0xFF0000` would give red indicator colors. In order to set the indicator color on both modules, ensure that both [adv360_left_defconfig](/config/boards/arm/adv360/adv360_left_defconfig) and [adv360_right_defconfig](/config/boards/arm/adv360/adv360_right_defconfig) have been updated.
+
+## Layer colors
+
+A total of 32 layers are supported by ZMK, with the highest currently active layer displayed using the layer LEDs on each of the left and right modules. All possible colors are listed below; for the first 8 layers the same color is displayed on both modules. After that, only the right module color will cycle through until "rolling over", which will cause the left module color to change as well (and this then repeats). To avoid confusion, the black/off LED color is only used for layer 0.
+
+| Layer # | L/R | Layer # | L/R | Layer # | L/R | Layer # | L/R |
+| ---: | :---: | ---: | :---: | ---: | :---: | ---: | :---: |
+| 0 | <img valign='middle' src='assets/swatches/000000.svg'/> <img valign='middle' src='assets/swatches/000000.svg'/> | 8 | <img valign='middle' src='assets/swatches/FFFFFF.svg'/> <img valign='middle' src='assets/swatches/0000FF.svg'/> | 16 | <img valign='middle' src='assets/swatches/0000FF.svg'/> <img valign='middle' src='assets/swatches/FF0000.svg'/> | 24 | <img valign='middle' src='assets/swatches/00FF00.svg'/> <img valign='middle' src='assets/swatches/00FFFF.svg'/> |
+| 1 | <img valign='middle' src='assets/swatches/FFFFFF.svg'/> <img valign='middle' src='assets/swatches/FFFFFF.svg'/> | 9 | <img valign='middle' src='assets/swatches/FFFFFF.svg'/> <img valign='middle' src='assets/swatches/00FF00.svg'/> | 17 | <img valign='middle' src='assets/swatches/0000FF.svg'/> <img valign='middle' src='assets/swatches/FF00FF.svg'/> | 25 | <img valign='middle' src='assets/swatches/00FF00.svg'/> <img valign='middle' src='assets/swatches/FFFF00.svg'/> |
+| 2 | <img valign='middle' src='assets/swatches/0000FF.svg'/> <img valign='middle' src='assets/swatches/0000FF.svg'/> | 10 | <img valign='middle' src='assets/swatches/FFFFFF.svg'/> <img valign='middle' src='assets/swatches/FF0000.svg'/> | 18 | <img valign='middle' src='assets/swatches/0000FF.svg'/> <img valign='middle' src='assets/swatches/00FFFF.svg'/> | 26 | <img valign='middle' src='assets/swatches/FF0000.svg'/> <img valign='middle' src='assets/swatches/FFFFFF.svg'/> |
+| 3 | <img valign='middle' src='assets/swatches/00FF00.svg'/> <img valign='middle' src='assets/swatches/00FF00.svg'/> | 11 | <img valign='middle' src='assets/swatches/FFFFFF.svg'/> <img valign='middle' src='assets/swatches/FF00FF.svg'/> | 19 | <img valign='middle' src='assets/swatches/0000FF.svg'/> <img valign='middle' src='assets/swatches/FFFF00.svg'/> | 27 | <img valign='middle' src='assets/swatches/FF0000.svg'/> <img valign='middle' src='assets/swatches/0000FF.svg'/> |
+| 4 | <img valign='middle' src='assets/swatches/FF0000.svg'/> <img valign='middle' src='assets/swatches/FF0000.svg'/> | 12 | <img valign='middle' src='assets/swatches/FFFFFF.svg'/> <img valign='middle' src='assets/swatches/00FFFF.svg'/> | 20 | <img valign='middle' src='assets/swatches/00FF00.svg'/> <img valign='middle' src='assets/swatches/FFFFFF.svg'/> | 28 | <img valign='middle' src='assets/swatches/FF0000.svg'/> <img valign='middle' src='assets/swatches/00FF00.svg'/> |
+| 5 | <img valign='middle' src='assets/swatches/FF00FF.svg'/> <img valign='middle' src='assets/swatches/FF00FF.svg'/> | 13 | <img valign='middle' src='assets/swatches/FFFFFF.svg'/> <img valign='middle' src='assets/swatches/FFFF00.svg'/> | 21 | <img valign='middle' src='assets/swatches/00FF00.svg'/> <img valign='middle' src='assets/swatches/0000FF.svg'/> | 29 | <img valign='middle' src='assets/swatches/FF0000.svg'/> <img valign='middle' src='assets/swatches/FF00FF.svg'/> |
+| 6 | <img valign='middle' src='assets/swatches/00FFFF.svg'/> <img valign='middle' src='assets/swatches/00FFFF.svg'/> | 14 | <img valign='middle' src='assets/swatches/0000FF.svg'/> <img valign='middle' src='assets/swatches/FFFFFF.svg'/> | 22 | <img valign='middle' src='assets/swatches/00FF00.svg'/> <img valign='middle' src='assets/swatches/FF0000.svg'/> | 30 | <img valign='middle' src='assets/swatches/FF0000.svg'/> <img valign='middle' src='assets/swatches/00FFFF.svg'/> |
+| 7 | <img valign='middle' src='assets/swatches/FFFF00.svg'/> <img valign='middle' src='assets/swatches/FFFF00.svg'/> | 15 | <img valign='middle' src='assets/swatches/0000FF.svg'/> <img valign='middle' src='assets/swatches/00FF00.svg'/> | 23 | <img valign='middle' src='assets/swatches/00FF00.svg'/> <img valign='middle' src='assets/swatches/FF00FF.svg'/> | 31 | <img valign='middle' src='assets/swatches/FF0000.svg'/> <img valign='middle' src='assets/swatches/FFFF00.svg'/> |
 
 ## Changelog
 
@@ -115,15 +145,15 @@ The changelog for both the config repo and the underlying ZMK fork that the conf
 
 ## Beta testing
 
-The Advantage 360 Pro is always getting updates and refinements. If you are willing to beta test you can follow [this guide from ZMK](https://zmk.dev/docs/features/beta-testing#testing-features) on how to change where your config repo points to. The `west.yml` file that is mentioned is located in config/. [This link](config/west.yml) can take you to the file. Typically you will only need to change the `revision: ` to match the beta branch. The current beta branch is [adv360-z3.2-beta](https://github.com/ReFil/zmk/tree/adv360-z3.2-beta) which is compatible with V3.0 config repositories however users must [disable BT privacy](#bluetooth-le-privacy).
+The Advantage 360 Pro is always getting updates and refinements. If you are willing to beta test you can follow [this guide from ZMK](https://zmk.dev/docs/features/beta-testing#testing-features) on how to change where your config repo points to. The `west.yml` file that is mentioned is located in config/. [This link](config/west.yml) can take you to the file. Typically you will only need to change the `revision: ` to match the beta branch. There is currently no beta branch available for testing.
 
-Feedback on beta branches should be submitted as a GitHub issue on the base ZMK repository as opposed to this config repository
+Feedback on beta branches should be submitted as a GitHub issue on the base ZMK repository as opposed to this config repository.
 
 In the event of a major update the beta branch may not be compatible with the current mainline version of the config repository. If this is the case it will be detailed here along with instructions on how to update.
 
 ## Note
 
-By default this config repository references [a customised version of ZMK](https://github.com/ReFil/zmk/tree/adv360-z3.2) with Advantage 360 Pro specific functionality and changes over [base ZMK](https://github.com/zmkfirmware/zmk). The Kinesis fork is regularly updated to bring the latest updates and changes from base ZMK however will not always be completely up to date, some features such as new keycodes will not be immediately available on the 360 Pro after they are implemented in base ZMK.
+By default this config repository references [a customised version of ZMK](https://github.com/ReFil/zmk/tree/adv360-z3.5-2) with Advantage 360 Pro specific functionality and changes over [base ZMK](https://github.com/zmkfirmware/zmk). The Kinesis fork is regularly updated to bring the latest updates and changes from base ZMK however will not always be completely up to date, some features such as new keycodes will not be immediately available on the 360 Pro after they are implemented in base ZMK.
 
 Whilst the Advantage 360 Pro is compatible with base ZMK (The pull request to merge it can be seen [here](https://github.com/zmkfirmware/zmk/pull/1454) if you want to see how to implement it) some of the more advanced features (the indicator RGB leds) will not work, and Kinesis cannot provide customer service for usage of base ZMK. Likewise the ZMK community cannot provide support for either the Kinesis keymap editor, nor any usage of the Kinesis custom fork.
 
