@@ -1,22 +1,26 @@
-
 /*
  * Copyright (c) 2020 The ZMK Contributors
  *
  * SPDX-License-Identifier: MIT
  */
 
-
-/* THIS FILE WAS GENERATED!
- *
- * This file was generated automatically. You may or may not want to
- * edit it directly.
- */
-
 #include <behaviors.dtsi>
 #include <dt-bindings/zmk/keys.h>
 #include <dt-bindings/zmk/bt.h>
 #include <dt-bindings/zmk/rgb.h>
+#include <dt-bindings/zmk/stp.h>
 #include <dt-bindings/zmk/backlight.h>
+#include <dt-bindings/zmk/pointing.h>
+
+/*
+ * Only the Clique build uses ZMK's studio-rpc-usb-uart snippet. Without
+ * its unlock driver a bare &studio_unlock can fall through to LANG3.
+ */
+#ifdef ZMK_BEHAVIORS_KEEP_ALL
+#define MOD_HANZEN &studio_unlock
+#else
+#define MOD_HANZEN &none
+#endif
 
 / {
   behaviors {
@@ -28,7 +32,7 @@
         label = "HOMEROW_MODS";
         #binding-cells = <2>;
         tapping-term-ms = <200>;
-        quick_tap_ms = <175>;
+        quick-tap-ms = <175>;
         flavor = "tap-preferred";
         bindings = <&kp>, <&kp>;
     };
@@ -37,8 +41,8 @@
     keymap {
         compatible = "zmk,keymap";
 
-
         default_layer {
+            display-name = "Base";
             bindings = <
  &kp LANG3     &kp N1       &kp N2    &kp N3     &kp N4  &kp N5               &tog 1                                                                    &mo 3  &kp N6  &kp N7     &kp N8             &kp N9         &kp N0         &kp MINUS
    &kp TAB      &kp Q        &kp W     &kp E      &kp R   &kp T            &kp PG_UP                                                                 &kp HOME   &kp Y   &kp U      &kp I              &kp O          &kp P  &kp LEFT_BRACKET
@@ -49,6 +53,7 @@
         };
 
         layer_keypad {
+            display-name = "Kp";
             bindings = <
  &kp EQUAL     &kp N1     &kp N2     &kp N3        &kp N4  &kp N5               &trans                                                                 &mo 3    &kp N6  &kp KP_NUM  &kp KP_EQUAL  &kp KP_DIVIDE  &kp KP_MULTIPLY  &kp MINUS
    &kp TAB      &kp Q      &kp W      &kp E         &kp R   &kp T                &none                                                                 &none     &kp Y   &kp KP_N7     &kp KP_N8      &kp KP_N9     &kp KP_MINUS   &kp BSLH
@@ -59,6 +64,7 @@
         };
 
         layer_fn {
+            display-name = "Fn";
             bindings = <
  &kp F1  &kp F2  &kp F3  &kp F4  &kp F5  &kp F6            &tog 1                                                   &mo 3  &kp F7  &kp F8  &kp F9  &kp F10  &kp F11  &kp F12
  &trans  &trans  &trans  &trans  &trans  &trans            &trans                                                  &trans  &trans  &trans  &trans   &trans   &trans   &trans
@@ -69,8 +75,9 @@
         };
 
         layer_mod {
+            display-name = "Mod";
             bindings = <
-  &none  &bt BT_SEL 0  &bt BT_SEL 1  &bt BT_SEL 2  &bt BT_SEL 3  &bt BT_SEL 4                             &none                                                                              &trans  &bt BT_SEL 0     &bt BT_SEL 1  &bt BT_SEL 2  &bt BT_SEL 3  &bt BT_SEL 4       &none
+  MOD_HANZEN  &bt BT_SEL 0  &bt BT_SEL 1  &bt BT_SEL 2  &bt BT_SEL 3  &bt BT_SEL 4                             &none                                                                              &trans  &bt BT_SEL 0     &bt BT_SEL 1  &bt BT_SEL 2  &bt BT_SEL 3  &bt BT_SEL 4       &none
   &none         &none         &none         &none         &none         &none                       &bootloader                                                                         &bootloader         &none            &none         &none         &none         &none       &none
   &none         &none         &none         &none         &none         &none            &rgb_ug RGB_MEFS_CMD 5  &bt BT_CLR   &none                  &bt BT_CLR  &bt BT_CLR  &rgb_ug RGB_MEFS_CMD 5         &none            &none         &none         &none         &none       &none
   &none         &none         &none         &none         &none         &none                                                 &none                       &none                                             &none            &none         &none         &none         &none       &none
@@ -78,5 +85,24 @@
             >;
         };
 
+        extra1 {
+            display-name = "Red";
+            status = "reserved";
+        };
+
+        extra2 {
+            display-name = "Purple";
+            status = "reserved";
+        };
+
+        extra3 {
+            display-name = "Cyan";
+            status = "reserved";
+        };
+
+        extra4 {
+            display-name = "Yellow";
+            status = "reserved";
+        };
     };
 };

@@ -2,28 +2,26 @@ on: [push, pull_request, workflow_dispatch]
 
 name: Build
 
+permissions:
+  contents: read
+
 jobs:
   build:
     runs-on: ubuntu-latest
     container:
       image: zmkfirmware/zmk-build-arm:stable
-    name: Build
+    name: Build (${{ matrix.variant }})
+    strategy:
+      fail-fast: false
+      matrix:
+        variant: [no-clique, clique]
     steps:
       - name: Checkout
-        uses: actions/checkout@v3
-      - name: Get version data
-        id: get_info
-        run: |
-          timestamp=$(date +"%Y%m%d%H%M")
-          commit=$(echo "${{ github.sha }}" | cut -c1-7)
-          file_prefix=$timestamp-$commit
-          branch_name=$(echo "${{ github.ref }}" | awk -F'/' '{print $3}' | cut -c1-4)
-          echo "file_prefix=$file_prefix" >> $GITHUB_OUTPUT
-          bin/get_version.sh $branch_name $commit
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - name: Cache west modules
-        uses: actions/cache@v3
-        env:
-          cache-name: cache-zephyr-modules
+        uses: actions/cache@v4
         with:
           path: |
             modules/
@@ -31,31 +29,18 @@ jobs:
             zephyr/
             bootloader/
             zmk/
-          key: ${{ runner.os }}-build-${{ env.cache-name }}-${{ hashFiles('manifest-dir/west.yml') }}
-          restore-keys: |
-            ${{ runner.os }}-build-${{ env.cache-name }}-
-            ${{ runner.os }}-build-
-            ${{ runner.os }}-
+          key: ${{ runner.os }}-build-cache-zephyr-modules-${{ hashFiles('config/west.yml') }}
       - name: West Init
         run: west init -l config
       - name: West Update
         run: west update
       - name: West Zephyr export
         run: west zephyr-export
-      - name: West Build (left)
-        run: west build -s zmk/app -d build/left -b adv360_left -- -DZMK_CONFIG="${GITHUB_WORKSPACE}/config"
-      - name: Adv360 Left Kconfig file
-        run: grep -vE '(^#|^$)' build/left/zephyr/.config
-      - name: West Build (right)
-        run: west build -s zmk/app -d build/right -b adv360_right -- -DZMK_CONFIG="${GITHUB_WORKSPACE}/config"
-      - name: Adv360 Right Kconfig file
-        run: grep -vE '(^#|^$)' build/right/zephyr/.config
-      - name: Rename zmk.uf2
-        run: cp build/left/zephyr/zmk.uf2 ${{ steps.get_info.outputs.file_prefix }}-left.uf2 && cp build/right/zephyr/zmk.uf2 ${{ steps.get_info.outputs.file_prefix }}-right.uf2
-      - name: Archive (Adv360)
-        uses: actions/upload-artifact@v3
+      - name: Build both halves
+        run: bin/build.sh "${{ matrix.variant }}"
+      - name: Archive firmware
+        uses: actions/upload-artifact@v4
         with:
-          name: firmware
-          path: |
-            ${{ steps.get_info.outputs.file_prefix }}-left.uf2
-            ${{ steps.get_info.outputs.file_prefix }}-right.uf2
+          name: firmware-${{ matrix.variant }}
+          path: firmware/*.uf2
+          if-no-files-found: error
